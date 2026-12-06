@@ -1,0 +1,172 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// 1. Users (Travelers, Managers, Support, Admin)
+enum Role {
+  TRAVELER
+  PROPERTY_MANAGER
+  SUPPORT_AGENT
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         Role     @default(TRAVELER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  properties   Property[]    @relation("ManagerProperties")
+  reservations Reservation[]
+}
+
+// 2. Properties
+model Property {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  address     String
+  city        String
+  country     String
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  managerId String
+  manager   User   @relation("ManagerProperties", fields: [managerId], references: [id])
+
+  roomTypes RoomType[]
+}
+
+// 3. Room Types
+model RoomType {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  capacity    Int      @default(2)
+  basePrice   Decimal  @db.Decimal(10, 2)
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+
+  inventory    Inventory[]
+  ratePlans    RatePlan[]
+  holds        Hold[]
+  reservations Reservation[]
+}
+
+// 4. Date-based Inventory
+model Inventory {
+  id             String   @id @default(uuid())
+  roomTypeId     String
+  roomType       RoomType @relation(fields: [roomTypeId], references: [id])
+  date           DateTime @db.Date
+  totalRooms     Int
+  availableRooms Int
+
+  @@unique([roomTypeId, date])
+  @@index([date])
+}
+
+// 5. Rate Plans
+model RatePlan {
+  id          String   @id @default(uuid())
+  name        String
+  roomTypeId  String
+  roomType    RoomType @relation(fields: [roomTypeId], references: [id])
+  discountPct Decimal  @default(0.00) @db.Decimal(5, 2)
+}
+
+// 6. Inventory Holds (Locks)
+enum HoldStatus {
+  ACTIVE
+  EXPIRED
+  CONVERTED
+}
+
+model Hold {
+  id         String     @id @default(uuid())
+  roomTypeId String
+  roomType   RoomType   @relation(fields: [roomTypeId], references: [id])
+  checkIn    DateTime   @db.Date
+  checkOut   DateTime   @db.Date
+  expiresAt  DateTime
+  status     HoldStatus @default(ACTIVE)
+  createdAt  DateTime   @default(now())
+}
+
+// 7. Reservations
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  FAILED
+}
+
+model Reservation {
+  id          String            @id @default(uuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  roomTypeId  String
+  roomType    RoomType          @relation(fields: [roomTypeId], references: [id])
+  checkIn     DateTime          @db.Date
+  checkOut    DateTime          @db.Date
+  status      ReservationStatus @default(PENDING)
+  totalAmount Decimal           @db.Decimal(10, 2)
+  currency    String            @default("INR")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  guests       Guest[]
+  payments     Payment[]
+  cancellation Cancellation?
+}
+
+// 8. Guests
+model Guest {
+  id            String      @id @default(uuid())
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  name          String
+  email         String?
+  phone         String?
+}
+
+// 9. Payments
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  reservationId String
+  reservation   Reservation   @relation(fields: [reservationId], references: [id])
+  amount        Decimal       @db.Decimal(10, 2)
+  currency      String        @default("INR")
+  provider      String        @default("SANDBOX")
+  providerRef   String?
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+}
+
+// 10. Cancellations
+model Cancellation {
+  id            String      @id @default(uuid())
+  reservationId String      @unique
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  refundAmount  Decimal     @db.Decimal(10, 2)
+  reason        String?
+  createdAt     DateTime    @default(now())
+}

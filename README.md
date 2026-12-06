@@ -1,32 +1,42 @@
-\# TripSphere
+\# TripSphere - Travel Search \& Hotel Reservation Platform
 
 
 
-Travel Search, Hotel Inventory \& Reservation Platform
+TripSphere is a full-stack, Dockerized travel booking platform where users can search for hotels, check real-time availability, hold rooms, make payments, and manage their reservations.
 
 
 
-\## Tech Stack
+\## 🚀 Tech Stack
 
-\- Frontend: Next.js + TypeScript + Tailwind
+\- \*\*Frontend:\*\* Next.js 15, React, Tailwind CSS
 
-\- Backend: Node.js + Express
+\- \*\*Backend:\*\* Node.js, Express, TypeScript, Prisma ORM
 
-\- Python Service: FastAPI
+\- \*\*Database:\*\* PostgreSQL
 
-\- Database: PostgreSQL
+\- \*\*Cache/Jobs:\*\* Redis
 
-\- Cache/Jobs: Redis + BullMQ
+\- \*\*Testing:\*\* Vitest, Supertest (Concurrency Testing)
 
-
-
-\## Project Structure
-
-See docs/architecture.md
+\- \*\*DevOps:\*\* Docker, Docker Compose
 
 
 
-\## Status
+\## 📦 Prerequisites
 
-Phase 1 - Foundation in progress
+\- Docker Desktop
+
+\- Node.js (for local development)
+
+
+
+\## 🛠️ How to Run
+
+1\. Clone the repository:
+
+&#x20;  ```bash
+
+&#x20;  git clone https://github.com/YOUR\_USERNAME/tripsphere.git
+
+&#x20;  cd tripsphere
 

@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: tripsphere_db
+    environment:
+      POSTGRES_USER: tripsphere_user
+      POSTGRES_PASSWORD: tripsphere_password
+      POSTGRES_DB: tripsphere_db
+    ports:
+      - "5436:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: tripsphere_redis
+    ports:
+      - "6390:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    container_name: tripsphere_api
+    environment:
+      - DATABASE_URL=postgresql://tripsphere_user:tripsphere_password@db:5432/tripsphere_db?schema=public
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=super_secret_dev_key
+      - API_PORT=4011
+    ports:
+      - "4012:4011"
+    depends_on:
+      - db
+      - redis
+
+  web:
+    build: ./apps/web
+    container_name: tripsphere_web
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:4012/api/v1
+    ports:
+      - "3011:3011"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:
