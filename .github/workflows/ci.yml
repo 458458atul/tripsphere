@@ -1,0 +1,49 @@
+name: TripSphere CI/CD
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test-api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: tripsphere_user
+          POSTGRES_PASSWORD: tripsphere_password
+          POSTGRES_DB: tripsphere_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+    - name: Install Dependencies
+      working-directory: ./apps/api
+      run: npm ci
+    - name: Generate Prisma Client
+      working-directory: ./apps/api
+      run: npx prisma generate
+    - name: Push DB Schema
+      working-directory: ./apps/api
+      env:
+        DATABASE_URL: "postgresql://tripsphere_user:tripsphere_password@localhost:5432/tripsphere_db?schema=public"
+      run: npx prisma db push
+    - name: Run Tests
+      working-directory: ./apps/api
+      env:
+        DATABASE_URL: "postgresql://tripsphere_user:tripsphere_password@localhost:5432/tripsphere_db?schema=public"
+        JWT_SECRET: "test_secret"
+      run: npx vitest run tests/concurrency.test.ts

@@ -45,7 +45,7 @@ function BookingForm() {
       
       alert('Booking Successful! Check console for details.');
       console.log(res.data);
-      router.push('/');
+      router.push('/booking-success');
     } catch (err: any) {
       setError(err.response?.data?.error || 'Booking failed');
     } finally {

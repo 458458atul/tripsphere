@@ -35,6 +35,15 @@ services:
       - db
       - redis
 
+
+  pricing:
+    build: ./apps/pricing
+    container_name: tripsphere_pricing
+    ports:
+      - "8012:8012"
+    restart: unless-stopped
+
+
   web:
     build: ./apps/web
     container_name: tripsphere_web

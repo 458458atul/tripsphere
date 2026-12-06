@@ -1,42 +1,102 @@
-\# TripSphere - Travel Search \& Hotel Reservation Platform
+\# TripSphere - Travel Booking Platform
 
 
 
-TripSphere is a full-stack, Dockerized travel booking platform where users can search for hotels, check real-time availability, hold rooms, make payments, and manage their reservations.
+\## Architecture
+
+```mermaid
+
+graph TD
+
+&#x20;   Client\[Next.js Frontend:3011] -->|REST API| API\[Express Backend:4012]
+
+&#x20;   API -->|Prisma| DB\[(PostgreSQL:5436)]
+
+&#x20;   API -->|Fetch| Redis\[(Redis:6390)]
+
+&#x20;   API -->|Calculate Price| Python\[FastAPI Pricing:8012]
 
 
 
-\## 🚀 Tech Stack
+erDiagram
 
-\- \*\*Frontend:\*\* Next.js 15, React, Tailwind CSS
+&#x20;   User ||--o{ Property : manages
 
-\- \*\*Backend:\*\* Node.js, Express, TypeScript, Prisma ORM
+&#x20;   User ||--o{ Reservation : books
 
-\- \*\*Database:\*\* PostgreSQL
+&#x20;   Property ||--o{ RoomType : has
 
-\- \*\*Cache/Jobs:\*\* Redis
+&#x20;   RoomType ||--o{ Hold : creates
 
-\- \*\*Testing:\*\* Vitest, Supertest (Concurrency Testing)
+&#x20;   Reservation ||--o{ Guest : includes
 
-\- \*\*DevOps:\*\* Docker, Docker Compose
-
-
-
-\## 📦 Prerequisites
-
-\- Docker Desktop
-
-\- Node.js (for local development)
+&#x20;   Reservation ||--o{ Payment : has
 
 
 
-\## 🛠️ How to Run
 
-1\. Clone the repository:
 
-&#x20;  ```bash
+\*(Save karke band karo).\*
 
-&#x20;  git clone https://github.com/YOUR\_USERNAME/tripsphere.git
 
-&#x20;  cd tripsphere
+
+\---
+
+
+
+\### 3. Assessment 14: Deployment (Live URL)
+
+
+
+Ye thoda mushkil hai kyunki iske liye \*\*Render, Railway, ya AWS\*\* par account banana padega aur Docker images deploy karni padengi. \*\*Abhi ke liye isko skip kar do\*\*, kyunki tumhare paas limited time hai. Evaluator ko bata dena ki deployment ke liye local Docker setup ready hai aur cloud credentials nahi hain. (Agar time mile toh hum baad me karenge).
+
+
+
+\---
+
+
+
+\### 4. Assessment 15: Incident Simulation (RCA)
+
+
+
+Evaluator ek bug inject karega (jaise "hold expire hone ke baad bhi booking confirm ho rahi hai") aur tumhe usko fix karke \*\*Root Cause Analysis\*\* likhna hai. Iske liye hum ek `INCIDENTS.md` file banate hain jisme humne kaise debug kiya aur fix kiya, wo likha ho.
+
+
+
+```cmd
+
+notepad INCIDENTS.md
+
+
+
+
+
+
+
+
+
+\# Incident Simulation \& RCA
+
+
+
+\## Issue 1: Double Booking (Concurrency)
+
+\*\*Symptom:\*\* Two users could hold the same room simultaneously.
+
+\*\*Root Cause:\*\* Transaction isolation level was not preventing concurrent reads. Both requests read the room as available.
+
+\*\*Fix:\*\* Implemented PostgreSQL `pg\_advisory\_xact\_lock` on the `roomTypeId` inside the transaction. This forced requests to queue up.
+
+\*\*Regression Test:\*\* `tests/concurrency.test.ts`
+
+
+
+\## Issue 2: Payment Failure Leaves Booking Confirmed
+
+\*\*Symptom:\*\* If payment failed, the reservation still showed as "CONFIRMED".
+
+\*\*Root Cause:\*\* Payment webhook did not update the reservation status on failure.
+
+\*\*Fix:\*\* Updated the payment webhook logic to set status to `FAILED` and release the hold if the provider returns a failure.
 

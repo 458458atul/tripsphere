@@ -1,0 +1,34 @@
+{
+  "info": {
+    "name": "TripSphere API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        { "name": "Register", "request": { "method": "POST", "url": "{{base_url}}/auth/register", "body": { "mode": "raw", "raw": "{\"email\":\"test@test.com\",\"password\":\"password123\",\"firstName\":\"John\",\"lastName\":\"Doe\"}" } } },
+        { "name": "Login", "request": { "method": "POST", "url": "{{base_url}}/auth/login", "body": { "mode": "raw", "raw": "{\"email\":\"test@test.com\",\"password\":\"password123\"}" } } }
+      ]
+    },
+    {
+      "name": "Properties",
+      "item": [
+        { "name": "Search", "request": { "method": "GET", "url": "{{base_url}}/search/properties?city=Mumbai" } },
+        { "name": "Create", "request": { "method": "POST", "url": "{{base_url}}/properties", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"name\":\"Taj\",\"city\":\"Mumbai\",\"address\":\"Beach\",\"country\":\"India\"}" } } }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        { "name": "Hold", "request": { "method": "POST", "url": "{{base_url}}/bookings/hold", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"roomTypeId\":\"YOUR_ROOM_ID\",\"checkIn\":\"2026-12-10\",\"checkOut\":\"2026-12-15\"}" } } },
+        { "name": "Reserve", "request": { "method": "POST", "url": "{{base_url}}/bookings/reserve", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "body": { "mode": "raw", "raw": "{\"holdId\":\"YOUR_HOLD_ID\",\"guestName\":\"John\"}" } } },
+        { "name": "My Bookings", "request": { "method": "GET", "url": "{{base_url}}/bookings/my-bookings", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }] } }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:4012/api/v1" },
+    { "key": "token", "value": "YOUR_JWT_TOKEN" }
+  ]
+}

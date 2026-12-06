@@ -2,11 +2,11 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+     "scripts": {
+    "dev": "next dev -p 3011",
+    "build": "next build --webpack",
+    "start": "next start -p 3011",
+    "lint": "next lint"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",

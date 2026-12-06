@@ -27,13 +27,9 @@ export const createHold = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    // Database Transaction to prevent double booking
     const result = await prisma.$transaction(async (tx) => {
-      // 🔥 FIX: Apply a PostgreSQL Advisory Lock based on the RoomTypeId.
-      // This forces concurrent requests to wait in a queue.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.roomTypeId}))`;
 
-      // Ab check karo
       const existingRes = await tx.reservation.findMany({
         where: {
           roomTypeId: data.roomTypeId,
@@ -91,7 +87,7 @@ export const createHold = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-// 2. Confirm Reservation using Hold
+// 2. Confirm Reservation using Hold & Python Pricing Engine
 export const createReservation = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const data = reserveSchema.parse(req.body);
@@ -112,10 +108,26 @@ export const createReservation = async (req: AuthRequest, res: Response): Promis
         throw new Error('HOLD_EXPIRED');
       }
 
-      const days = Math.ceil((hold.checkOut.getTime() - hold.checkIn.getTime()) / (1000 * 3600 * 24));
-      const totalAmount = Number(hold.roomType.basePrice) * Math.max(days, 1);
+      // Call Python Pricing Service
+      const pricingRes = await fetch('http://pricing:8012/calculate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          base_price: Number(hold.roomType.basePrice),
+          check_in: hold.checkIn.toISOString().split('T')[0],
+          check_out: hold.checkOut.toISOString().split('T')[0],
+          guests: 1
+        })
+      });
 
-      // 1. Reservation banaya
+      if (!pricingRes.ok) {
+        throw new Error('PRICING_SERVICE_FAILED');
+      }
+
+      const pricingData = await pricingRes.json();
+      const totalAmount = pricingData.total_amount;
+
+      // Create Reservation
       const newReservation = await tx.reservation.create({
         data: {
           userId,
@@ -128,7 +140,7 @@ export const createReservation = async (req: AuthRequest, res: Response): Promis
         },
       });
 
-      // 2. Guest banaya
+      // Create Guest separately
       await tx.guest.create({
         data: {
           reservationId: newReservation.id,
@@ -137,7 +149,7 @@ export const createReservation = async (req: AuthRequest, res: Response): Promis
         }
       });
 
-      // 3. Hold update kiya
+      // Update Hold status
       await tx.hold.update({
         where: { id: hold.id },
         data: { status: 'CONVERTED' },
@@ -160,7 +172,36 @@ export const createReservation = async (req: AuthRequest, res: Response): Promis
       res.status(400).json({ error: 'Hold has expired or is invalid. Please try again.' });
       return;
     }
+    if (error.message === 'PRICING_SERVICE_FAILED') {
+      res.status(500).json({ error: 'Failed to calculate pricing from external service' });
+      return;
+    }
     console.error('RESERVE_ERROR:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+// 3. Get User's Bookings
+export const getUserBookings = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const bookings = await prisma.reservation.findMany({
+      where: { userId },
+      include: {
+        roomType: {
+          include: { property: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    res.status(200).json({ bookings });
+  } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
