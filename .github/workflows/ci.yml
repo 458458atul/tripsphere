@@ -9,6 +9,7 @@ on:
 jobs:
   test-api:
     runs-on: ubuntu-latest
+    
     services:
       postgres:
         image: postgres:15-alpine
@@ -26,21 +27,26 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    
     - name: Setup Node.js
       uses: actions/setup-node@v4
       with:
         node-version: '20'
+        
     - name: Install Dependencies
       working-directory: ./apps/api
-      run: npm ci
+      run: npm install
+      
     - name: Generate Prisma Client
       working-directory: ./apps/api
       run: npx prisma generate
+      
     - name: Push DB Schema
       working-directory: ./apps/api
       env:
         DATABASE_URL: "postgresql://tripsphere_user:tripsphere_password@localhost:5432/tripsphere_db?schema=public"
       run: npx prisma db push
+      
     - name: Run Tests
       working-directory: ./apps/api
       env:
