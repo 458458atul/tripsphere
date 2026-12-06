@@ -4,39 +4,69 @@ import app from '../src/app';
 import prisma from '../src/lib/prisma';
 
 describe('Concurrency Test: Double Booking Prevention', () => {
-  
-  // Test se pehle database saaf karo (sahi order mein)
+  let token = '';
+  let dynamicRoomId = '';
+
   beforeAll(async () => {
+    // 1. Database saaf karo (order maintain karna zaroori hai)
     await prisma.guest.deleteMany({});
     await prisma.payment.deleteMany({});
     await prisma.cancellation.deleteMany({});
     await prisma.hold.deleteMany({});
     await prisma.reservation.deleteMany({});
+    await prisma.roomType.deleteMany({});
+    await prisma.property.deleteMany({});
+    await prisma.user.deleteMany({});
+
+    // 2. Ek fresh manager account banao
+    const managerRes = await request(app).post('/api/v1/auth/register').send({
+      email: 'manager_ci@test.com',
+      password: 'password123',
+      firstName: 'CI',
+      lastName: 'Manager',
+      role: 'PROPERTY_MANAGER'
+    });
+    const managerToken = managerRes.body.token;
+
+    // 3. Ek property aur room banao
+    const propertyRes = await request(app).post('/api/v1/properties')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'CI Test Hotel', city: 'Test City', address: 'Test', country: 'Test' });
+    
+    const roomRes = await request(app).post(`/api/v1/properties/${propertyRes.body.property.id}/rooms`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ name: 'CI Test Room', basePrice: 1000 });
+      
+    dynamicRoomId = roomRes.body.roomType.id;
+
+    // 4. Ek traveler account banao aur uska token le lo
+    const travelerRes = await request(app).post('/api/v1/auth/register').send({
+      email: 'traveler_ci@test.com',
+      password: 'password123',
+      firstName: 'CI',
+      lastName: 'Traveler',
+      role: 'TRAVELER'
+    });
+    token = travelerRes.body.token;
   });
 
   it('should prevent two users from booking the same room simultaneously', async () => {
-    const roomTypeId = '2665c789-5fbc-47ad-a17d-6aaca6227bf6';
-    // Apna latest token yahan daalo
-    const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImQzN2Q1MzMyLWZkODAtNGI1NC05NGQyLTQ2N2EzNzRiNTk0ZCIsInJvbGUiOiJUUkFWRUxFUiIsImlhdCI6MTc5NjU1MTg2OSwiZXhwIjoxNzk2NjM4MjY5fQ.orIwYawBu4GwH03qfnG9-AFx8_CCzqNACKtShYdlT4I';
-
-    // Ek hi date ke liye do parallel requests bhejo
     const promise1 = request(app)
       .post('/api/v1/bookings/hold')
       .set('Authorization', `Bearer ${token}`)
-      .send({ roomTypeId, checkIn: '2027-11-01', checkOut: '2027-11-05' });
+      .send({ roomTypeId: dynamicRoomId, checkIn: '2027-11-01', checkOut: '2027-11-05' });
 
     const promise2 = request(app)
       .post('/api/v1/bookings/hold')
       .set('Authorization', `Bearer ${token}`)
-      .send({ roomTypeId, checkIn: '2027-11-01', checkOut: '2027-11-05' });
+      .send({ roomTypeId: dynamicRoomId, checkIn: '2027-11-01', checkOut: '2027-11-05' });
 
-    // Dono requests ek saath bhejo
     const [res1, res2] = await Promise.all([promise1, promise2]);
 
     console.log('Response 1:', res1.status, res1.body);
     console.log('Response 2:', res2.status, res2.body);
 
-    // Ek request 201 (Created) honi chahiye, dusri 409 (Conflict)
+    // Check karo ki ek 201 hai aur dusra 409
     expect([res1.status, res2.status]).toContain(201);
     expect([res1.status, res2.status]).toContain(409);
   });
